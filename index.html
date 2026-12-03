@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Faktur Bilingual A5 - WAWANCELLCOMP</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2canvas & jsPDF CDNs untuk Ekspor PDF A5 Presisi -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              navy: '#0B1E3D',
+              navyLight: '#16325C',
+              gold: '#A87932',
+              goldLight: '#C59548',
+              cream: '#FDF8F0',
+              stamp: '#3B2885'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #eef2f6;
+      color: #0f172a;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Lembaran Kertas A5 Presisi (148mm x 210mm) */
+    .a5-sheet {
+      width: 148mm;
+      height: 210mm;
+      min-height: 210mm;
+      max-height: 210mm;
+      background: #ffffff;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 5mm 6mm;
+      box-shadow: 0 20px 45px -12px rgba(11, 30, 61, 0.22), 0 0 0 1px rgba(11, 30, 61, 0.08);
+      color: #0B1E3D;
+    }
+
+    /* Teks terjemahan Inggris italic yang rapi & ringkas */
+    .en-sub {
+      font-style: italic;
+      font-weight: 500;
+      opacity: 0.78;
+      display: block;
+      line-height: 1.1;
+    }
+
+    /* Mode Print Browser Langsung ke Ukuran A5 Portrait */
+    @media print {
+      @page {
+        size: 148mm 210mm;
+        margin: 0;
+      }
+
+      html, body {
+        width: 148mm;
+        height: 210mm;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #preview-wrapper {
+        padding: 0 !important;
+        margin: 0 !important;
+        background: transparent !important;
+        display: block !important;
+        width: 148mm !important;
+        height: 210mm !important;
+        overflow: hidden !important;
+      }
+
+      #preview-scaler {
+        transform: none !important;
+        width: 148mm !important;
+        height: 210mm !important;
+        margin: 0 !important;
+      }
+
+      .a5-sheet {
+        width: 148mm !important;
+        height: 210mm !important;
+        min-height: 210mm !important;
+        max-height: 210mm !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+        page-break-after: avoid;
+        page-break-inside: avoid;
+      }
+
+      /* Stempel selalu tampil saat cetak */
+      #invoice-stamp-container {
+        display: block !important;
+        opacity: 0.88 !important;
+      }
+    }
+
+    /* Efek Stempel Tinta Ungu Realistis */
+    .stamp-ink-effect {
+      mix-blend-mode: multiply;
+      transform: rotate(-8deg);
+      filter: contrast(1.08);
+      pointer-events: none;
+      user-select: none;
+      opacity: 0.86;
+    }
+
+    /* Scrollbar halus */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- =========================================================
+       TOP NAVIGATION BAR (NO-PRINT)
+  ========================================================== -->
+  <header class="no-print bg-brand-navy text-white shadow-md sticky top-0 z-40 border-b border-brand-gold/40">
+    <div class="max-w-[1440px] mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-3">
+      <!-- Identitas Aplikasi -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-white p-1 flex items-center justify-center shadow-sm">
+          <svg viewBox="0 0 100 110" class="w-full h-full">
+            <path d="M50 5 L90 20 V55 C90 80 72 98 50 106 C28 98 10 80 10 55 V20 Z" fill="none" stroke="#0B1E3D" stroke-width="8"/>
+            <path d="M22 38 L32 68 L42 46 L52 68 L62 38" fill="none" stroke="#A87932" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="67" cy="67" r="16" fill="none" stroke="#A87932" stroke-width="6"/>
+            <circle cx="67" cy="67" r="7" fill="#0B1E3D"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold tracking-tight text-base sm:text-lg leading-none">
+              WAWAN<span class="text-brand-goldLight">CELLCOMP</span>
+            </h1>
+            <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-brand-gold/20 text-brand-goldLight border border-brand-gold/40">
+              E-Faktur A5 Bilingual
+            </span>
+          </div>
+          <p class="text-[10px] text-slate-300 mt-0.5">
+            Sistem Faktur Dwibahasa <span class="italic text-slate-400">• Bilingual Invoice System</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Tab Navigasi Utama -->
+      <nav class="flex items-center bg-slate-900/60 p-1 rounded-xl border border-white/10">
+        <button id="tab-btn-editor" onclick="switchTab('editor')"
+          class="px-3.5 py-1 rounded-lg text-left transition-all bg-brand-gold text-white shadow">
+          <div class="text-xs font-bold leading-tight">Buat Faktur</div>
+          <div class="text-[9px] italic opacity-90 leading-tight">Create Invoice</div>
+        </button>
+        <button id="tab-btn-history" onclick="switchTab('history')"
+          class="px-3.5 py-1 rounded-lg text-left transition-all text-slate-300 hover:text-white flex items-center gap-2">
+          <div>
+            <div class="text-xs font-bold leading-tight">Riwayat & Impor JSON</div>
+            <div class="text-[9px] italic opacity-80 leading-tight">History & JSON Import</div>
+          </div>
+          <span id="history-count-badge" class="bg-brand-navyLight text-brand-goldLight border border-brand-gold/40 text-[11px] px-1.5 py-0.5 rounded-full font-bold">
+            0
+          </span>
+        </button>
+      </nav>
+
+      <!-- Tombol Aksi Utama -->
+      <div class="flex items-center gap-2">
+        <button onclick="createNewInvoice()" title="Buat Faktur Baru / Create New Invoice"
+          class="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 transition flex items-center gap-1.5 text-left">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <div class="hidden sm:block">
+            <div class="text-[11px] font-bold leading-tight">Faktur Baru</div>
+            <div class="text-[9px] italic opacity-80 leading-tight">New Invoice</div>
+          </div>
+        </button>
+
+        <button onclick="handleExportPDF()" id="btn-export-pdf"
+          class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow transition flex items-center gap-1.5 text-left">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <div>
+            <div class="text-[11px] font-bold leading-tight">Ekspor PDF (A5)</div>
+            <div class="text-[9px] italic opacity-90 leading-tight">Export PDF + JSON</div>
+          </div>
+        </button>
+
+        <button onclick="handlePrintInvoice()"
+          class="px-3 py-1 rounded-lg bg-brand-gold hover:bg-brand-goldLight text-white shadow transition flex items-center gap-1.5 text-left">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          <div>
+            <div class="text-[11px] font-bold leading-tight">Cetak A5</div>
+            <div class="text-[9px] italic opacity-90 leading-tight">Print / Save PDF</div>
+          </div>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- =========================================================
+       VIEW 1: EDITOR & LIVE PREVIEW KERTAS A5
+  ========================================================== -->
+  <main id="view-editor" class="flex-1 max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-0">
+    
+    <!-- KOLOM KIRI: FORM INPUT FAKTUR (NO-PRINT) -->
+    <section class="no-print lg:col-span-5 xl:col-span-5 bg-white border-r border-slate-200 p-4 sm:p-5 overflow-y-auto lg:h-[calc(100vh-58px)] space-y-4">
+      
+      <!-- Info Status Auto-Backup -->
+      <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-900">
+        <svg class="w-4 h-4 text-brand-gold shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div>
+          <div class="font-bold">Auto-Save & Backup JSON Aktif</div>
+          <div class="text-[11px]">Setiap ekspor PDF atau cetak A5 otomatis menyertakan stempel ungu, menyimpan ke cache lokal, dan mengunduh file <code class="bg-amber-100 px-1 rounded font-mono">.json</code>.</div>
+          <div class="text-[10px] italic text-amber-800/80 mt-0.5">Every PDF export or A5 print includes the purple stamp, saves to local cache, and downloads a .json backup.</div>
+        </div>
+      </div>
+
+      <!-- 1. Identitas Faktur & Stempel -->
+      <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-brand-navy">1. Detail Transaksi & Stempel</h2>
+            <span class="text-[10px] italic text-slate-500">Transaction Details & Stamp</span>
+          </div>
+          <button type="button" onclick="regenerateInvoiceNumber()" class="text-[11px] font-semibold text-brand-gold hover:underline text-right">
+            <div>↻ Reset No. Otomatis</div>
+            <div class="text-[9px] italic">Auto Number</div>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">
+              No. Faktur <span class="italic font-normal text-slate-500">/ Invoice No.</span>
+            </label>
+            <input type="text" id="input-inv-no" oninput="syncFormToPreview()"
+              class="w-full px-3 py-1.5 text-xs font-bold text-brand-navy bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold focus:border-brand-gold outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">
+              Tanggal Faktur <span class="italic font-normal text-slate-500">/ Date</span>
+            </label>
+            <input type="date" id="input-inv-date" onchange="syncFormToPreview()"
+              class="w-full px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">
+              Status Pembayaran <span class="italic font-normal text-slate-500">/ Payment Status</span>
+            </label>
+            <select id="input-status" onchange="syncFormToPreview()"
+              class="w-full px-3 py-1.5 text-xs font-bold text-slate-800 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none">
+              <option value="Lunas">Lunas (Paid)</option>
+              <option value="DP">DP (Down Payment)</option>
+              <option value="Tempo">Tempo (Credit / Unpaid)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">
+              Penandatangan <span class="italic font-normal text-slate-500">/ Signer</span>
+            </label>
+            <input type="text" id="input-signer" value="Sulistiawan" oninput="syncFormToPreview()"
+              class="w-full px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none" />
+          </div>
+        </div>
+
+        <!-- Kategori Layanan -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1.5">
+            Kategori Layanan <span class="italic font-normal text-slate-500">/ Service Categories</span>
+          </label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <label class="flex items-start gap-1.5 bg-white border border-slate-300 px-2 py-1.5 rounded-lg cursor-pointer hover:border-brand-gold text-xs">
+              <input type="checkbox" class="service-checkbox accent-brand-navy mt-0.5" value="Reparasi" onchange="syncFormToPreview()">
+              <div class="leading-tight">
+                <div class="font-semibold">Reparasi</div>
+                <div class="text-[9px] italic text-slate-500">Repair</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-1.5 bg-white border border-slate-300 px-2 py-1.5 rounded-lg cursor-pointer hover:border-brand-gold text-xs">
+              <input type="checkbox" class="service-checkbox accent-brand-navy mt-0.5" value="Percetakan" onchange="syncFormToPreview()">
+              <div class="leading-tight">
+                <div class="font-semibold">Percetakan</div>
+                <div class="text-[9px] italic text-slate-500">Printing</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-1.5 bg-white border border-slate-300 px-2 py-1.5 rounded-lg cursor-pointer hover:border-brand-gold text-xs">
+              <input type="checkbox" class="service-checkbox accent-brand-navy mt-0.5" value="Foto Studio" onchange="syncFormToPreview()">
+              <div class="leading-tight">
+                <div class="font-semibold">Foto Studio</div>
+                <div class="text-[9px] italic text-slate-500">Photo Studio</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-1.5 bg-white border border-slate-300 px-2 py-1.5 rounded-lg cursor-pointer hover:border-brand-gold text-xs">
+              <input type="checkbox" class="service-checkbox accent-brand-navy mt-0.5" value="Photobooth" onchange="syncFormToPreview()">
+              <div class="leading-tight">
+                <div class="font-semibold">Photobooth</div>
+                <div class="text-[9px] italic text-slate-500">Photobooth</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Toggle Stempel di Pratinjau -->
+        <div class="flex items-center justify-between pt-1.5 border-t border-slate-200">
+          <div>
+            <div class="text-xs font-bold text-brand-stamp">Tampilkan Stempel Tinta Ungu</div>
+            <div class="text-[10px] italic text-slate-500">Show Purple Ink Stamp (Always ON when printing/PDF)</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="toggle-stamp-preview" checked onchange="toggleStampVisibility()" class="sr-only peer">
+            <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-stamp"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- 2. Data Pelanggan -->
+      <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 space-y-2.5">
+        <div class="border-b border-slate-200 pb-2">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-brand-navy">2. Kepada Yth. (Pelanggan)</h2>
+          <span class="text-[10px] italic text-slate-500">Bill To (Customer Details)</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">
+              Nama / Instansi <span class="italic font-normal text-slate-500">/ Name</span>
+            </label>
+            <input type="text" id="input-cust-name" placeholder="Contoh: Budi Santoso / SDN 01..." oninput="syncFormToPreview()"
+              class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">
+              No. HP / WA <span class="italic font-normal text-slate-500">/ Phone</span>
+            </label>
+            <input type="text" id="input-cust-phone" placeholder="08xx xxxx xxxx" oninput="syncFormToPreview()"
+              class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">
+            Alamat Pelanggan <span class="italic font-normal text-slate-500">/ Address</span>
+          </label>
+          <input type="text" id="input-cust-address" placeholder="Contoh: Desa Sei Kamah II, Kec. Sei Dadap" oninput="syncFormToPreview()"
+            class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none" />
+        </div>
+      </div>
+
+      <!-- 3. Rincian Barang / Jasa -->
+      <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-brand-navy">3. Rincian Barang / Jasa</h2>
+            <span class="text-[10px] italic text-slate-500">Item / Service Description</span>
+          </div>
+          <button type="button" onclick="addItemRow()"
+            class="px-2.5 py-1 rounded-lg bg-brand-navy hover:bg-brand-navyLight text-white text-[11px] font-bold transition">
+            + Tambah <span class="italic font-normal text-slate-300">/ Add Row</span>
+          </button>
+        </div>
+
+        <div id="items-editor-list" class="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+          <!-- Baris item dinamis di-render via JS -->
+        </div>
+      </div>
+
+      <!-- 4. Potongan, Uang Muka & Catatan -->
+      <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 space-y-3">
+        <div class="border-b border-slate-200 pb-2">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-brand-navy">4. Ringkasan Biaya & Catatan</h2>
+          <span class="text-[10px] italic text-slate-500">Summary, Discount, Down Payment & Notes</span>
+        </div>
+        
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">
+              Diskon (Rp) <span class="italic font-normal text-slate-500">/ Discount</span>
+            </label>
+            <input type="number" id="input-discount" min="0" step="500" placeholder="0" oninput="syncFormToPreview()"
+              class="w-full px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">
+              Uang Muka / DP <span class="italic font-normal text-slate-500">/ Down Payment</span>
+            </label>
+            <input type="number" id="input-dp" min="0" step="500" placeholder="0" oninput="syncFormToPreview()"
+              class="w-full px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Catatan (Indonesia)</label>
+            <textarea id="input-notes" rows="2" oninput="syncFormToPreview()"
+              class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none">Barang yang sudah dibeli/dicetak tidak dapat dikembalikan. Garansi servis sesuai ketentuan nota.</textarea>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1 italic">Notes (English Translation)</label>
+            <textarea id="input-notes-en" rows="2" oninput="syncFormToPreview()"
+              class="w-full px-3 py-1.5 text-xs italic bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none">Goods purchased or printed cannot be returned. Service warranty applies according to the receipt terms.</textarea>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="saveCurrentInvoiceToLocal(true)"
+            class="py-2 px-3 rounded-lg bg-brand-navy hover:bg-brand-navyLight text-white text-xs
