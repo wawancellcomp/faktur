@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistem Faktur A5 - WAWANCELLCOMP</title>
+  <title>Sistem Faktur - WAWANCELLCOMP</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- html2pdf.js untuk ekspor langsung ke PDF A5 -->
+  <!-- html2pdf.js untuk ekspor langsung ke PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,8 +37,23 @@
     }
   </script>
 
+  <!-- Style Dinamis untuk @page Print (Diperbarui otomatis via JS) -->
+  <style id="dynamic-print-style">
+    @media print {
+      @page {
+        size: 297mm 210mm;
+        margin: 0;
+      }
+    }
+  </style>
+
   <style>
-    /* Pengaturan Standar Layar & Kertas Fisik A5 (148mm x 210mm) */
+    :root {
+      --paper-w: 297mm;
+      --paper-h: 210mm;
+      --inv-scale: 1;
+    }
+
     * {
       box-sizing: border-box;
     }
@@ -51,32 +66,65 @@
       padding: 0;
     }
 
-    /* Lembaran Kertas A5 Presisi */
+    /* Kanvas Kertas Fisik (A4 / F4) */
+    .paper-canvas {
+      width: var(--paper-w);
+      height: var(--paper-h);
+      background: #ffffff;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 20px 45px -12px rgba(11, 30, 61, 0.22), 0 0 0 1px rgba(11, 30, 61, 0.08);
+    }
+
+    /* Area Faktur yang Diskalakan di Atas Kertas */
+    .invoice-scale-box {
+      width: 148mm;
+      height: 210mm;
+      transform: scale(var(--inv-scale));
+      transform-origin: top left;
+      position: relative;
+    }
+
+    /* Lembaran Dasar Faktur (Proporsi 148mm x 210mm) */
     .a5-sheet {
       width: 148mm;
       min-height: 210mm;
       max-height: 210mm;
       background: #ffffff;
       position: relative;
-      overflow: hidden;
+      overflow: visible;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       padding: 6mm 7mm;
-      box-shadow: 0 20px 45px -12px rgba(11, 30, 61, 0.22), 0 0 0 1px rgba(11, 30, 61, 0.08);
       color: #0B1E3D;
     }
 
-    /* Mode Print Browser Langsung ke Ukuran A5 Portrait */
-    @media print {
-      @page {
-        size: A5 portrait;
-        margin: 0;
-      }
+    /* Garis bantu potong halus saat preview 1/2 atau 1/4 kertas */
+    .cut-guide-half {
+      border-right: 1px dashed #cbd5e1;
+    }
+    .cut-guide-quarter {
+      border-right: 1px dashed #cbd5e1;
+      border-bottom: 1px dashed #cbd5e1;
+    }
 
+    /* Stempel Tinta Ungu: Ukuran Fisik SELALU 42mm x 42mm di Kertas */
+    .stamp-ink-effect {
+      width: calc(42mm / var(--inv-scale));
+      height: calc(42mm / var(--inv-scale));
+      mix-blend-mode: multiply;
+      transform: translate(-58%, -50%) rotate(-6.5deg);
+      filter: contrast(1.1);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* Mode Print Browser Langsung */
+    @media print {
       html, body {
-        width: 148mm;
-        height: 210mm;
+        width: var(--paper-w);
+        height: var(--paper-h);
         margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
@@ -93,27 +141,30 @@
         margin: 0 !important;
         background: transparent !important;
         display: block !important;
-        width: 148mm !important;
-        height: 210mm !important;
+        width: var(--paper-w) !important;
+        height: var(--paper-h) !important;
         overflow: hidden !important;
       }
 
       #preview-scaler {
         transform: none !important;
-        width: 148mm !important;
-        height: 210mm !important;
+        width: var(--paper-w) !important;
+        height: var(--paper-h) !important;
         margin: 0 !important;
       }
 
-      .a5-sheet {
-        width: 148mm !important;
-        height: 210mm !important;
-        min-height: 210mm !important;
-        max-height: 210mm !important;
+      .paper-canvas {
+        width: var(--paper-w) !important;
+        height: var(--paper-h) !important;
         box-shadow: none !important;
         margin: 0 !important;
         page-break-after: avoid;
         page-break-inside: avoid;
+      }
+
+      .cut-guide-half,
+      .cut-guide-quarter {
+        border: none !important;
       }
 
       /* Pastikan stempel selalu tampil saat cetak meskipun toggle preview dimatikan */
@@ -121,15 +172,6 @@
         display: block !important;
         opacity: 0.93 !important;
       }
-    }
-
-    /* Efek Stempel Tinta Ungu Realistis */
-    .stamp-ink-effect {
-      mix-blend-mode: multiply;
-      transform: rotate(-6.5deg);
-      filter: contrast(1.1);
-      pointer-events: none;
-      user-select: none;
     }
 
     /* Scrollbar halus */
@@ -159,7 +201,6 @@
       <!-- Identitas Aplikasi -->
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 rounded-lg bg-white p-1 flex items-center justify-center shadow-sm">
-          <!-- Mini Icon Perisai WAWANCELLCOMP -->
           <svg viewBox="0 0 100 110" class="w-full h-full">
             <path d="M50 5 L90 20 V55 C90 80 72 98 50 106 C28 98 10 80 10 55 V20 Z" fill="none" stroke="#0B1E3D" stroke-width="8"/>
             <path d="M22 38 L32 68 L42 46 L52 68 L62 38" fill="none" stroke="#A87932" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -172,8 +213,8 @@
             <h1 class="font-extrabold tracking-tight text-base sm:text-lg leading-none">
               WAWAN<span class="text-brand-goldLight">CELLCOMP</span>
             </h1>
-            <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-brand-gold/20 text-brand-goldLight border border-brand-gold/40">
-              E-Faktur A5
+            <span id="header-paper-badge" class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-brand-gold/20 text-brand-goldLight border border-brand-gold/40">
+              A4 • 1/2 Kertas
             </span>
           </div>
           <p class="text-[11px] text-slate-300 mt-0.5">wawancellcomp.my.id • wawancellcomp@gmail.com</p>
@@ -209,10 +250,10 @@
           <span>Ekspor PDF</span>
         </button>
 
-        <button onclick="handlePrintInvoice()"
+        <button onclick="handlePrintInvoice()" id="btn-print-invoice"
           class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-brand-gold hover:bg-brand-goldLight text-white shadow transition flex items-center gap-1.5">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-          <span>Cetak A5</span>
+          <span>Cetak Faktur</span>
         </button>
       </div>
     </div>
@@ -222,18 +263,37 @@
   <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
   <!-- =========================================================
-       VIEW 1: EDITOR & LIVE PREVIEW KERTAS A5
+       VIEW 1: EDITOR & LIVE PREVIEW KERTAS
   ========================================================== -->
   <main id="view-editor" class="flex-1 max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-0">
     
     <!-- KOLOM KIRI: FORM INPUT FAKTUR (NO-PRINT) -->
     <section class="no-print lg:col-span-5 xl:col-span-5 bg-white border-r border-slate-200 p-4 sm:p-5 overflow-y-auto lg:h-[calc(100vh-58px)] space-y-4">
       
-      <!-- Info Status Auto-Backup -->
-      <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-900">
-        <svg class="w-4 h-4 text-brand-gold shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <div>
-          <span class="font-bold">Auto-Save & Backup JSON Aktif:</span> Setiap klik <b>Ekspor PDF</b> atau <b>Cetak A5</b> otomatis menyertakan stempel tinta ungu, menyimpan ke cache lokal, dan mengunduh file cadangan <code class="bg-amber-100 px-1 rounded font-mono">.json</code>.
+      <!-- Pengaturan Kertas & Skala Cetak -->
+      <div class="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-blue-200/70 pb-1.5">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-brand-navy">Pengaturan Kertas & Skala Cetak</h2>
+          <span class="text-[10px] font-bold text-brand-stamp bg-purple-100 px-2 py-0.5 rounded-full">Stempel Tetap 42mm</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Ukuran Kertas</label>
+            <select id="input-paper-size" onchange="updatePaperLayout()"
+              class="w-full px-3 py-1.5 text-xs font-bold text-brand-navy bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none">
+              <option value="A4" selected>A4 (210 × 297 mm)</option>
+              <option value="F4">F4 / Folio (215 × 330 mm)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Skala Faktur di Kertas</label>
+            <select id="input-paper-scale" onchange="updatePaperLayout()"
+              class="w-full px-3 py-1.5 text-xs font-bold text-brand-navy bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none">
+              <option value="full">Full Kertas (1/1)</option>
+              <option value="half" selected>Setengah Kertas (1/2)</option>
+              <option value="quarter">Seperempat Kertas (1/4)</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -269,8 +329,8 @@
             </select>
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Penandatangan</label>
-            <input type="text" id="input-signer" value="Sulistiawan" oninput="syncFormToPreview()"
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Kasir / Penandatangan</label>
+            <input type="text" id="input-signer" value="" placeholder="Kosongkan atau isi nama kasir" oninput="syncFormToPreview()"
               class="w-full px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-gold outline-none" />
           </div>
         </div>
@@ -301,8 +361,8 @@
         <!-- Toggle Stempel di Pratinjau -->
         <div class="flex items-center justify-between pt-1 border-t border-slate-200">
           <div>
-            <span class="text-xs font-bold text-brand-stamp">Stempel Tinta Ungu di Pratinjau</span>
-            <p class="text-[10px] text-slate-500">Otomatis tercetak saat Cetak A5 & Ekspor PDF</p>
+            <span class="text-xs font-bold text-brand-stamp">Stempel Tinta Ungu (42mm) di Pratinjau</span>
+            <p class="text-[10px] text-slate-500">Otomatis tercetak saat Cetak & Ekspor PDF</p>
           </div>
           <label class="relative inline-flex items-center cursor-pointer">
             <input type="checkbox" id="toggle-stamp-preview" checked onchange="toggleStampVisibility()" class="sr-only peer">
@@ -343,9 +403,7 @@
           </button>
         </div>
 
-        <div id="items-editor-list" class="space-y-2 max-h-[270px] overflow-y-auto pr-1">
-          <!-- Baris item dinamis di-render via JS -->
-        </div>
+        <div id="items-editor-list" class="space-y-2 max-h-[270px] overflow-y-auto pr-1"></div>
       </div>
 
       <!-- 4. Potongan, Uang Muka & Catatan -->
@@ -380,18 +438,18 @@
       </div>
     </section>
 
-    <!-- KOLOM KANAN: LIVE PREVIEW KERTAS A5 (148mm x 210mm) -->
+    <!-- KOLOM KANAN: LIVE PREVIEW KERTAS (A4 / F4) -->
     <section id="preview-wrapper" class="lg:col-span-7 xl:col-span-7 bg-slate-200/80 p-4 sm:p-6 flex flex-col items-center justify-start overflow-auto lg:h-[calc(100vh-58px)]">
       
       <!-- Toolbar Zoom Preview -->
-      <div class="no-print w-full max-w-[148mm] flex items-center justify-between mb-3 text-xs text-slate-600">
+      <div class="no-print w-full max-w-[760px] flex items-center justify-between mb-3 text-xs text-slate-600">
         <span class="font-bold flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          Pratinjau Fisik A5 Portrait (148 × 210 mm)
+          <span id="preview-paper-info">Pratinjau Kertas A4 Landscape • Skala 1/2 Kertas (Stempel 42mm)</span>
         </span>
         <div class="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg shadow-sm border border-slate-300">
           <button type="button" onclick="adjustZoom(-0.1)" class="px-1.5 font-bold hover:text-brand-navy">−</button>
-          <span id="zoom-label" class="font-mono text-[11px] font-bold w-10 text-center">100%</span>
+          <span id="zoom-label" class="font-mono text-[11px] font-bold w-10 text-center">65%</span>
           <button type="button" onclick="adjustZoom(0.1)" class="px-1.5 font-bold hover:text-brand-navy">+</button>
         </div>
       </div>
@@ -399,319 +457,286 @@
       <!-- Scaler Container untuk layar kecil -->
       <div id="preview-scaler" class="origin-top transition-transform duration-150">
         
-        <!-- =======================================================
-             LEMBAR FAKTUR A5 RESMI WAWANCELLCOMP (TARGET PRINT & PDF)
-        ======================================================== -->
-        <div id="invoice-a5-sheet" class="a5-sheet">
+        <!-- KANVAS KERTAS FISIK (TARGET PRINT & PDF) -->
+        <div id="paper-canvas" class="paper-canvas">
           
-          <!-- BAGIAN ATAS: BANNER LOGO & SUB-HEADER -->
-          <div>
-            <!-- Banner Utama Sesuai Desain Gambar Referensi -->
-            <div class="border-[2px] border-brand-navy bg-white px-3 py-1.5 flex items-center gap-3">
-              <!-- Logo Perisai WAWANCELLCOMP SVG Presisi Tinggi -->
-              <div class="w-[52px] h-[56px] shrink-0">
-                <svg viewBox="0 0 120 130" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
-                  <!-- Perisai Luar Navy -->
-                  <path d="M14 26 L60 10 L106 26 V64 C106 94 85 114 60 123 C35 114 14 94 14 64 Z" fill="none" stroke="#0B1E3D" stroke-width="6.5" stroke-linejoin="round"/>
-                  <!-- Gulungan Kertas Atas Navy -->
-                  <path d="M30 22 H84 C90 22 94 26 94 32 V48 H36 V32 C36 26 32 22 27 22 C22 22 19 26 19 31 C19 36 23 39 28 39 H35" fill="none" stroke="#0B1E3D" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-                  <!-- Ikon Obeng Gold di dalam gulungan -->
-                  <g fill="#A87932">
-                    <rect x="64" y="30" width="23" height="8" rx="3"/>
-                    <rect x="46" y="32.5" width="19" height="3"/>
-                    <polygon points="40,34 46,31.5 46,36.5"/>
-                    <line x1="69" y1="34" x2="82" y2="34" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
-                  </g>
-                  <!-- Inisial W & Bingkai C Gold -->
-                  <path d="M24 52 L34 86 L46 62 L57 86 L67 52 H96 V66 C96 89 80 104 60 112 C40 104 24 89 24 66 Z" fill="none" stroke="#A87932" stroke-width="6" stroke-linejoin="round"/>
-                  <!-- Diafragma Kamera di Kanan Bawah -->
-                  <circle cx="76" cy="79" r="18" fill="#ffffff" stroke="#A87932" stroke-width="5.5"/>
-                  <circle cx="76" cy="79" r="11.5" fill="#0B1E3D"/>
-                  <!-- Bilah Shutter Putih -->
-                  <g stroke="#ffffff" stroke-width="1.6">
-                    <line x1="76" y1="67.5" x2="82" y2="77"/>
-                    <line x1="86" y1="73" x2="77" y2="80"/>
-                    <line x1="84" y1="86" x2="74" y2="79"/>
-                    <line x1="72" y1="89" x2="74" y2="77"/>
-                    <line x1="66" y1="80" x2="77" y2="75"/>
-                  </g>
-                  <circle cx="76" cy="79" r="3.5" fill="#ffffff"/>
-                </svg>
-              </div>
+          <!-- KOTAK SKALA FAKTUR -->
+          <div id="invoice-scale-box" class="invoice-scale-box cut-guide-half">
 
-              <!-- Teks Brand, Alamat, Website & Email -->
-              <div class="flex-1 min-w-0">
-                <div class="flex items-baseline justify-between gap-1">
-                  <div class="text-[20px] font-black tracking-tight leading-none">
-                    <span class="text-brand-navy">WAWAN</span><span class="text-brand-gold">CELLCOMP</span>
-                  </div>
-                  <div class="text-[7.5px] font-extrabold text-brand-gold tracking-tight">
-                    wawancellcomp.my.id
-                  </div>
-                </div>
-                <div class="text-[8.3px] font-extrabold tracking-[0.05em] mt-0.5 text-brand-navy uppercase">
-                  REPARASI <span class="text-brand-gold mx-0.5">|</span>
-                  <span class="text-brand-gold">PERCETAKAN</span> <span class="text-brand-gold mx-0.5">|</span>
-                  <span class="text-brand-gold">FOTO STUDIO</span> <span class="text-brand-navy mx-0.5">|</span>
-                  PHOTOBOOTH
-                </div>
-                <div class="text-[7.5px] font-bold text-brand-navy mt-0.5 leading-tight">
-                  Jl. Protokol Dusun V Desa Sei Kamah II, Kec. Sei Dadap, Kab. Asahan
-                </div>
-                <div class="text-[7.3px] font-semibold text-slate-700 mt-0.5 flex items-center justify-between">
-                  <span>Telp/WA: <strong class="text-brand-navy">0822 1188 2667</strong></span>
-                  <span>Email: <strong class="text-brand-navy">wawancellcomp@gmail.com</strong></span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Bilah Sub-Header 2 Kolom (Navy & Gold) -->
-            <div class="grid grid-cols-12 mt-1 text-white text-[7.2px] font-bold">
-              <div class="col-span-8 bg-brand-navy px-2 py-1 flex items-center truncate">
-                Web: wawancellcomp.my.id &nbsp;|&nbsp; NPWP: 95.697.714.4-115.000
-              </div>
-              <div class="col-span-4 bg-brand-gold px-2 py-1 flex items-center justify-center text-[9px] font-black tracking-wider">
-                FAKTUR / INVOICE
-              </div>
-            </div>
-
-            <!-- Kotak Pelanggan & Detail Transaksi -->
-            <div class="grid grid-cols-12 gap-1.5 mt-1.5 text-[7.8px]">
-              <!-- Kiri: Pelanggan -->
-              <div class="col-span-6 border border-slate-300 px-2 py-1 bg-slate-50/40">
-                <div class="font-extrabold text-brand-navy text-[7.5px] mb-0.5 uppercase">KEPADA YTH. (PELANGGAN):</div>
-                <table class="w-full text-[7.8px] leading-[1.3]">
-                  <tr>
-                    <td class="w-[40px] font-semibold text-slate-600">Nama</td>
-                    <td class="w-[6px]">:</td>
-                    <td id="prev-cust-name" class="font-bold text-slate-900 truncate max-w-[140px]">..................................................</td>
-                  </tr>
-                  <tr>
-                    <td class="font-semibold text-slate-600">Alamat</td>
-                    <td>:</td>
-                    <td id="prev-cust-address" class="text-slate-800 truncate max-w-[140px]">..................................................</td>
-                  </tr>
-                  <tr>
-                    <td class="font-semibold text-slate-600">No. HP</td>
-                    <td>:</td>
-                    <td id="prev-cust-phone" class="text-slate-800">..................................................</td>
-                  </tr>
-                </table>
-              </div>
-
-              <!-- Kanan: Detail Transaksi -->
-              <div class="col-span-6 border border-slate-300 px-2 py-1 bg-slate-50/40">
-                <div class="font-extrabold text-brand-navy text-[7.5px] mb-0.5 uppercase">DETAIL TRANSAKSI:</div>
-                <table class="w-full text-[7.8px] leading-[1.3]">
-                  <tr>
-                    <td class="w-[52px] font-semibold text-slate-600">No. Faktur</td>
-                    <td class="w-[6px]">:</td>
-                    <td id="prev-inv-no" class="font-extrabold text-brand-navy">INV/2026/12/001</td>
-                  </tr>
-                  <tr>
-                    <td class="font-semibold text-slate-600">Tanggal</td>
-                    <td>:</td>
-                    <td id="prev-inv-date" class="font-semibold text-slate-900">2 Desember 2026</td>
-                  </tr>
-                  <tr>
-                    <td class="font-semibold text-slate-600">Status</td>
-                    <td>:</td>
-                    <td id="prev-status" class="font-bold text-slate-900">
-                      [✓] Lunas &nbsp;&nbsp; [ &nbsp; ] DP / Tempo
-                    </td>
-                  </tr>
-                </table>
-              </div>
-            </div>
-
-            <!-- Baris Checklist Kategori Layanan -->
-            <div class="border border-slate-300 bg-slate-50 px-2 py-0.5 mt-1 text-[7.6px] flex items-center justify-between">
-              <span class="font-extrabold text-brand-navy">Layanan:</span>
-              <span id="prev-chk-reparasi" class="font-semibold">[ &nbsp; ] Reparasi</span>
-              <span id="prev-chk-percetakan" class="font-semibold">[ &nbsp; ] Percetakan</span>
-              <span id="prev-chk-studio" class="font-semibold">[ &nbsp; ] Foto Studio</span>
-              <span id="prev-chk-photobooth" class="font-semibold">[ &nbsp; ] Photobooth</span>
-            </div>
-
-            <!-- TABEL RINCIAN BARANG / JASA -->
-            <div class="mt-1">
-              <table class="w-full border-collapse text-[7.8px]">
-                <thead>
-                  <tr class="bg-brand-navy text-white text-center font-bold">
-                    <th class="border border-brand-navy py-1 w-[22px]">No</th>
-                    <th class="border border-brand-navy py-1 px-1.5 text-left">Uraian Barang / Jasa</th>
-                    <th class="border border-brand-navy py-1 w-[28px]">Qty</th>
-                    <th class="border border-brand-navy py-1 w-[36px]">Sat.</th>
-                    <th class="border border-brand-navy py-1 px-1.5 w-[58px] text-right">Harga</th>
-                    <th class="border border-brand-navy py-1 px-1.5 w-[66px] text-right">Jumlah (Rp)</th>
-                  </tr>
-                </thead>
-                <tbody id="prev-items-tbody">
-                  <!-- Baris item terisi otomatis (minimal 8 baris agar tampilan A5 konsisten) -->
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- BAGIAN BAWAH: TERBILANG, REKENING + E-WALLET, RINGKASAN TOTAL & TANDA TANGAN + STEMPEL -->
-          <div class="mt-1">
-            <div class="grid grid-cols-12 gap-1.5 items-stretch">
-              <!-- Kiri (7 kolom): Terbilang, Rekening Pembayaran & E-Wallet, Catatan -->
-              <div class="col-span-7 flex flex-col justify-between gap-1">
-                <!-- Kotak Terbilang -->
-                <div class="border border-slate-300 bg-slate-50 px-2 py-1 text-[7.3px] leading-snug">
-                  <span class="font-extrabold text-brand-navy">Terbilang:</span>
-                  <span id="prev-terbilang" class="italic font-semibold text-slate-800"># Nol Rupiah #</span>
-                </div>
-
-                <!-- Kotak Rekening Pembayaran & E-Wallet (Gold Accent) -->
-                <div class="border border-brand-gold bg-brand-cream px-2 py-1 text-[7.2px] leading-[1.32]">
-                  <div class="font-extrabold text-brand-navy">PEMBAYARAN TRANSFER / E-WALLET (a.n. Sulistiawan):</div>
-                  <div class="font-semibold text-slate-800">• Bank SeaBank : <span class="font-bold">901696283644</span></div>
-                  <div class="font-semibold text-slate-800">• Bank BSI &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: <span class="font-bold">72919727508</span></div>
-                  <div class="font-semibold text-slate-800">• E-Wallet (DANA / ShopeePay) : <span class="font-bold">085261804096</span></div>
-                </div>
-
-                <!-- Catatan -->
-                <div class="text-[6.8px] text-slate-600 italic leading-tight">
-                  <span class="font-bold not-italic text-slate-700">Catatan:</span>
-                  <span id="prev-notes">Barang yang sudah dibeli/dicetak tidak dapat dikembalikan. Garansi servis sesuai ketentuan nota.</span>
-                </div>
-              </div>
-
-              <!-- Kanan (5 kolom): Ringkasan Biaya -->
-              <div class="col-span-5">
-                <table class="w-full border-collapse text-[7.8px] h-full">
-                  <tr>
-                    <td class="border border-slate-300 px-1.5 py-1 font-semibold text-slate-700">Subtotal</td>
-                    <td id="prev-subtotal" class="border border-slate-300 px-1.5 py-1 text-right font-bold text-slate-900">Rp 0</td>
-                  </tr>
-                  <tr>
-                    <td class="border border-slate-300 px-1.5 py-1 font-semibold text-slate-700">Diskon</td>
-                    <td id="prev-discount" class="border border-slate-300 px-1.5 py-1 text-right font-semibold text-slate-800">Rp 0</td>
-                  </tr>
-                  <tr>
-                    <td class="border border-slate-300 px-1.5 py-1 font-semibold text-slate-700">Uang Muka (DP)</td>
-                    <td id="prev-dp" class="border border-slate-300 px-1.5 py-1 text-right font-semibold text-slate-800">Rp 0</td>
-                  </tr>
-                  <tr class="bg-brand-navy text-white">
-                    <td class="border border-brand-navy px-1.5 py-1.5 font-extrabold text-[8px]">TOTAL / SISA</td>
-                    <td id="prev-grandtotal" class="border border-brand-navy px-1.5 py-1.5 text-right font-black text-[8.6px]">Rp 0</td>
-                  </tr>
-                </table>
-              </div>
-            </div>
-
-            <!-- AREA TANDA TANGAN & STEMPEL TINTA UNGU -->
-            <div class="grid grid-cols-2 gap-4 mt-1.5 pt-0.5 text-[7.8px] text-center relative">
-              <!-- Kolom Pelanggan -->
-              <div class="flex flex-col justify-between h-[52px]">
-                <div class="font-semibold text-slate-700">Penerima / Pelanggan,</div>
-                <div class="font-bold text-slate-800">( ............................................ )</div>
-              </div>
-
-              <!-- Kolom Hormat Kami + Stempel Digital Bercak Tinta -->
-              <div class="flex flex-col justify-between h-[52px] relative">
-                <div>
-                  <div class="font-semibold text-slate-700">Hormat Kami,</div>
-                  <div class="font-extrabold text-brand-navy text-[8.2px]">WAWANCELLCOMP</div>
-                </div>
-
-                <!-- STEMPEL BULAT MODERN MINIMALIS UNGU VIOLET DENGAN FILTER & BERCAK TINTA -->
-                <div id="invoice-stamp-container" class="stamp-ink-effect absolute left-1/2 -translate-x-[68%] -top-4 w-[82px] h-[82px] z-20">
-                  <svg viewBox="0 0 240 240" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
-                    <defs>
-                      <!-- Path Melengkung Atas & Bawah untuk Teks -->
-                      <path id="stampTopArc" d="M 38,120 A 82,82 0 1,1 202,120" />
-                      <path id="stampBottomArc" d="M 30,122 A 90,90 0 0,0 210,122" />
-
-                      <!-- Filter Tekstur Bantalan Tinta Stempel Fisik -->
-                      <filter id="rubberStampTexture" x="-10%" y="-10%" width="120%" height="120%">
-                        <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" seed="14" result="noise"/>
-                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G" result="displaced"/>
-                      </filter>
-
-                      <!-- Masking Efek Bercak Tinta & Serat Mikro Autentik -->
-                      <mask id="inkDistressMask">
-                        <rect width="240" height="240" fill="white"/>
-                        <g fill="black">
-                          <circle cx="48" cy="34" r="1.4"/><circle cx="53" cy="31" r="0.9"/><circle cx="176" cy="36" r="1.6"/>
-                          <circle cx="182" cy="40" r="1.1"/><circle cx="29" cy="96" r="1.5"/><circle cx="33" cy="144" r="1.3"/>
-                          <circle cx="208" cy="98" r="1.7"/><circle cx="204" cy="146" r="1.2"/><circle cx="78" cy="209" r="1.5"/>
-                          <circle cx="158" cy="207" r="1.4"/><circle cx="94" cy="39" r="1.1"/><circle cx="138" cy="36" r="1.3"/>
-                          <circle cx="62" cy="64" r="1.2"/><circle cx="174" cy="74" r="1.1"/><circle cx="88" cy="92" r="1.0"/>
-                          <circle cx="145" cy="118" r="1.3"/><circle cx="105" cy="134" r="1.1"/><circle cx="72" cy="176" r="1.2"/>
-                          <circle cx="164" cy="182" r="1.4"/><circle cx="118" cy="166" r="0.9"/><circle cx="42" cy="168" r="1.2"/>
-                          <ellipse cx="66" cy="24" rx="2.4" ry="0.9" transform="rotate(-25 66 24)"/>
-                          <ellipse cx="195" cy="62" rx="2.1" ry="0.8" transform="rotate(40 195 62)"/>
-                          <ellipse cx="24" cy="128" rx="0.9" ry="2.3"/>
-                          <ellipse cx="215" cy="124" rx="1.0" ry="2.5"/>
-                          <ellipse cx="112" cy="216" rx="2.6" ry="0.9"/>
-                          <ellipse cx="136" cy="196" rx="2.0" ry="0.8"/>
-                        </g>
-                      </mask>
-                    </defs>
-
-                    <g filter="url(#rubberStampTexture)" mask="url(#inkDistressMask)" fill="#3B2885" stroke="#3B2885">
-                      <!-- Lingkaran Ganda Luar & Dalam -->
-                      <circle cx="120" cy="120" r="110" fill="none" stroke-width="5.2"/>
-                      <circle cx="120" cy="120" r="102" fill="none" stroke-width="2.2"/>
-                      <circle cx="120" cy="120" r="68" fill="none" stroke-width="2.2"/>
-
-                      <!-- Teks Melengkung Atas: WAWANCELLCOMP -->
-                      <text font-family="Inter, sans-serif" font-weight="900" font-size="21.5" letter-spacing="2.2" stroke="none">
-                        <textPath href="#stampTopArc" startOffset="50%" text-anchor="middle">WAWANCELLCOMP</textPath>
-                      </text>
-
-                      <!-- Pembatas Belah Ketupat Kiri & Kanan -->
-                      <polygon points="27,120 32,115 37,120 32,125" stroke="none"/>
-                      <polygon points="203,120 208,115 213,120 208,125" stroke="none"/>
-
-                      <!-- Teks Melengkung Bawah: REPARASI • PERCETAKAN • STUDIO FOTO -->
-                      <text font-family="Inter, sans-serif" font-weight="800" font-size="11.6" letter-spacing="1.1" stroke="none">
-                        <textPath href="#stampBottomArc" startOffset="50%" text-anchor="middle">REPARASI • PERCETAKAN • STUDIO FOTO</textPath>
-                      </text>
-
-                      <!-- Ikon Tengah Perisai Mini -->
-                      <g transform="translate(82, 62) scale(0.63)">
-                        <path d="M14 26 L60 10 L106 26 V64 C106 94 85 114 60 123 C35 114 14 94 14 64 Z" fill="none" stroke-width="7.5" stroke-linejoin="round"/>
-                        <path d="M30 22 H84 C90 22 94 26 94 32 V48 H36 V32 C36 26 32 22 27 22 C22 22 19 26 19 31 C19 36 23 39 28 39 H35" fill="none" stroke-width="6.5" stroke-linecap="round"/>
-                        <!-- Obeng -->
-                        <rect x="64" y="30" width="22" height="8" rx="3" stroke="none"/>
-                        <rect x="44" y="32.5" width="20" height="3" stroke="none"/>
-                        <!-- Inisial W -->
-                        <path d="M24 52 L34 86 L46 62 L57 86 L67 52 H96 V66 C96 89 80 104 60 112 C40 104 24 89 24 66 Z" fill="none" stroke-width="6.5" stroke-linejoin="round"/>
-                        <!-- Diafragma Kamera -->
-                        <circle cx="76" cy="79" r="17" fill="none" stroke-width="6"/>
-                        <circle cx="76" cy="79" r="6" stroke="none"/>
+            <!-- LEMBAR FAKTUR RESMI WAWANCELLCOMP -->
+            <div id="invoice-a5-sheet" class="a5-sheet">
+              
+              <!-- BAGIAN ATAS: BANNER LOGO & SUB-HEADER -->
+              <div>
+                <div class="border-[2px] border-brand-navy bg-white px-3 py-1.5 flex items-center gap-3">
+                  <div class="w-[52px] h-[56px] shrink-0">
+                    <svg viewBox="0 0 120 130" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M14 26 L60 10 L106 26 V64 C106 94 85 114 60 123 C35 114 14 94 14 64 Z" fill="none" stroke="#0B1E3D" stroke-width="6.5" stroke-linejoin="round"/>
+                      <path d="M30 22 H84 C90 22 94 26 94 32 V48 H36 V32 C36 26 32 22 27 22 C22 22 19 26 19 31 C19 36 23 39 28 39 H35" fill="none" stroke="#0B1E3D" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <g fill="#A87932">
+                        <rect x="64" y="30" width="23" height="8" rx="3"/>
+                        <rect x="46" y="32.5" width="19" height="3"/>
+                        <polygon points="40,34 46,31.5 46,36.5"/>
+                        <line x1="69" y1="34" x2="82" y2="34" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
                       </g>
+                      <path d="M24 52 L34 86 L46 62 L57 86 L67 52 H96 V66 C96 89 80 104 60 112 C40 104 24 89 24 66 Z" fill="none" stroke="#A87932" stroke-width="6" stroke-linejoin="round"/>
+                      <circle cx="76" cy="79" r="18" fill="#ffffff" stroke="#A87932" stroke-width="5.5"/>
+                      <circle cx="76" cy="79" r="11.5" fill="#0B1E3D"/>
+                      <g stroke="#ffffff" stroke-width="1.6">
+                        <line x1="76" y1="67.5" x2="82" y2="77"/>
+                        <line x1="86" y1="73" x2="77" y2="80"/>
+                        <line x1="84" y1="86" x2="74" y2="79"/>
+                        <line x1="72" y1="89" x2="74" y2="77"/>
+                        <line x1="66" y1="80" x2="77" y2="75"/>
+                      </g>
+                      <circle cx="76" cy="79" r="3.5" fill="#ffffff"/>
+                    </svg>
+                  </div>
 
-                      <!-- Pill Badge Lokasi: SEI KAMAH II • ASAHAN -->
-                      <rect x="61" y="148" width="118" height="20" rx="10" fill="none" stroke-width="2.4"/>
-                      <text x="120" y="161.5" font-family="Inter, sans-serif" font-weight="800" font-size="9.5" letter-spacing="0.6" text-anchor="middle" stroke="none">
-                        SEI KAMAH II • ASAHAN
-                      </text>
-                    </g>
-
-                    <!-- Percikan Tinta Mikro di Luar Garis untuk Efek Cetak Nyata -->
-                    <g fill="#3B2885" opacity="0.78">
-                      <circle cx="24" cy="48" r="1.1"/><circle cx="21" cy="52" r="0.7"/><circle cx="216" cy="54" r="1.0"/>
-                      <circle cx="38" cy="198" r="1.2"/><circle cx="199" cy="192" r="0.9"/><circle cx="120" cy="7" r="0.8"/>
-                      <circle cx="18" cy="112" r="0.8"/><circle cx="222" cy="134" r="0.9"/>
-                    </g>
-                  </svg>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-baseline justify-between gap-1">
+                      <div class="text-[20px] font-black tracking-tight leading-none">
+                        <span class="text-brand-navy">WAWAN</span><span class="text-brand-gold">CELLCOMP</span>
+                      </div>
+                      <div class="text-[7.5px] font-extrabold text-brand-gold tracking-tight">
+                        wawancellcomp.my.id
+                      </div>
+                    </div>
+                    <div class="text-[8.3px] font-extrabold tracking-[0.05em] mt-0.5 text-brand-navy uppercase">
+                      REPARASI <span class="text-brand-gold mx-0.5">|</span>
+                      <span class="text-brand-gold">PERCETAKAN</span> <span class="text-brand-gold mx-0.5">|</span>
+                      <span class="text-brand-gold">FOTO STUDIO</span> <span class="text-brand-navy mx-0.5">|</span>
+                      PHOTOBOOTH
+                    </div>
+                    <div class="text-[7.5px] font-bold text-brand-navy mt-0.5 leading-tight">
+                      Jl. Protokol Dusun V Desa Sei Kamah II, Kec. Sei Dadap, Kab. Asahan
+                    </div>
+                    <div class="text-[7.3px] font-semibold text-slate-700 mt-0.5 flex items-center justify-between">
+                      <span>Telp/WA: <strong class="text-brand-navy">0822 1188 2667</strong></span>
+                      <span>Email: <strong class="text-brand-navy">wawancellcomp@gmail.com</strong></span>
+                    </div>
+                  </div>
                 </div>
 
-                <!-- Nama Penandatangan -->
-                <div class="font-bold text-slate-900 relative z-10">
-                  ( <span id="prev-signer">Sulistiawan</span> )
+                <!-- Bilah Sub-Header 2 Kolom -->
+                <div class="grid grid-cols-12 mt-1 text-white text-[7.2px] font-bold">
+                  <div class="col-span-8 bg-brand-navy px-2 py-1 flex items-center truncate">
+                    Web: wawancellcomp.my.id &nbsp;|&nbsp; NPWP: 95.697.714.4-115.000
+                  </div>
+                  <div class="col-span-4 bg-brand-gold px-2 py-1 flex items-center justify-center text-[9px] font-black tracking-wider">
+                    FAKTUR / INVOICE
+                  </div>
+                </div>
+
+                <!-- Kotak Pelanggan & Detail Transaksi -->
+                <div class="grid grid-cols-12 gap-1.5 mt-1.5 text-[7.8px]">
+                  <div class="col-span-6 border border-slate-300 px-2 py-1 bg-slate-50/40">
+                    <div class="font-extrabold text-brand-navy text-[7.5px] mb-0.5 uppercase">KEPADA YTH. (PELANGGAN):</div>
+                    <table class="w-full text-[7.8px] leading-[1.3]">
+                      <tr>
+                        <td class="w-[40px] font-semibold text-slate-600">Nama</td>
+                        <td class="w-[6px]">:</td>
+                        <td id="prev-cust-name" class="font-bold text-slate-900 truncate max-w-[140px]">..................................................</td>
+                      </tr>
+                      <tr>
+                        <td class="font-semibold text-slate-600">Alamat</td>
+                        <td>:</td>
+                        <td id="prev-cust-address" class="text-slate-800 truncate max-w-[140px]">..................................................</td>
+                      </tr>
+                      <tr>
+                        <td class="font-semibold text-slate-600">No. HP</td>
+                        <td>:</td>
+                        <td id="prev-cust-phone" class="text-slate-800">..................................................</td>
+                      </tr>
+                    </table>
+                  </div>
+
+                  <div class="col-span-6 border border-slate-300 px-2 py-1 bg-slate-50/40">
+                    <div class="font-extrabold text-brand-navy text-[7.5px] mb-0.5 uppercase">DETAIL TRANSAKSI:</div>
+                    <table class="w-full text-[7.8px] leading-[1.3]">
+                      <tr>
+                        <td class="w-[52px] font-semibold text-slate-600">No. Faktur</td>
+                        <td class="w-[6px]">:</td>
+                        <td id="prev-inv-no" class="font-extrabold text-brand-navy">INV/2026/12/001</td>
+                      </tr>
+                      <tr>
+                        <td class="font-semibold text-slate-600">Tanggal</td>
+                        <td>:</td>
+                        <td id="prev-inv-date" class="font-semibold text-slate-900">5 Desember 2026</td>
+                      </tr>
+                      <tr>
+                        <td class="font-semibold text-slate-600">Status</td>
+                        <td>:</td>
+                        <td id="prev-status" class="font-bold text-slate-900">
+                          [✓] Lunas &nbsp;&nbsp; [ &nbsp; ] DP / Tempo
+                        </td>
+                      </tr>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Baris Checklist Kategori Layanan -->
+                <div class="border border-slate-300 bg-slate-50 px-2 py-0.5 mt-1 text-[7.6px] flex items-center justify-between">
+                  <span class="font-extrabold text-brand-navy">Layanan:</span>
+                  <span id="prev-chk-reparasi" class="font-semibold">[ &nbsp; ] Reparasi</span>
+                  <span id="prev-chk-percetakan" class="font-semibold">[ &nbsp; ] Percetakan</span>
+                  <span id="prev-chk-studio" class="font-semibold">[ &nbsp; ] Foto Studio</span>
+                  <span id="prev-chk-photobooth" class="font-semibold">[ &nbsp; ] Photobooth</span>
+                </div>
+
+                <!-- TABEL RINCIAN BARANG / JASA -->
+                <div class="mt-1">
+                  <table class="w-full border-collapse text-[7.8px]">
+                    <thead>
+                      <tr class="bg-brand-navy text-white text-center font-bold">
+                        <th class="border border-brand-navy py-1 w-[22px]">No</th>
+                        <th class="border border-brand-navy py-1 px-1.5 text-left">Uraian Barang / Jasa</th>
+                        <th class="border border-brand-navy py-1 w-[28px]">Qty</th>
+                        <th class="border border-brand-navy py-1 w-[36px]">Sat.</th>
+                        <th class="border border-brand-navy py-1 px-1.5 w-[58px] text-right">Harga</th>
+                        <th class="border border-brand-navy py-1 px-1.5 w-[66px] text-right">Jumlah (Rp)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="prev-items-tbody"></tbody>
+                  </table>
                 </div>
               </div>
+
+              <!-- BAGIAN BAWAH: TERBILANG, REKENING, RINGKASAN & TANDA TANGAN + STEMPEL 42MM -->
+              <div class="mt-1">
+                <div class="grid grid-cols-12 gap-1.5 items-stretch">
+                  <div class="col-span-7 flex flex-col justify-between gap-1">
+                    <div class="border border-slate-300 bg-slate-50 px-2 py-1 text-[7.3px] leading-snug">
+                      <span class="font-extrabold text-brand-navy">Terbilang:</span>
+                      <span id="prev-terbilang" class="italic font-semibold text-slate-800"># Nol Rupiah #</span>
+                    </div>
+
+                    <div class="border border-brand-gold bg-brand-cream px-2 py-1 text-[7.2px] leading-[1.32]">
+                      <div class="font-extrabold text-brand-navy">PEMBAYARAN TRANSFER / E-WALLET (a.n. Sulistiawan):</div>
+                      <div class="font-semibold text-slate-800">• Bank SeaBank : <span class="font-bold">901696283644</span></div>
+                      <div class="font-semibold text-slate-800">• Bank BSI &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: <span class="font-bold">72919727508</span></div>
+                      <div class="font-semibold text-slate-800">• E-Wallet (DANA / ShopeePay) : <span class="font-bold">085261804096</span></div>
+                    </div>
+
+                    <div class="text-[6.8px] text-slate-600 italic leading-tight">
+                      <span class="font-bold not-italic text-slate-700">Catatan:</span>
+                      <span id="prev-notes">Barang yang sudah dibeli/dicetak tidak dapat dikembalikan. Garansi servis sesuai ketentuan nota.</span>
+                    </div>
+                  </div>
+
+                  <div class="col-span-5">
+                    <table class="w-full border-collapse text-[7.8px] h-full">
+                      <tr>
+                        <td class="border border-slate-300 px-1.5 py-1 font-semibold text-slate-700">Subtotal</td>
+                        <td id="prev-subtotal" class="border border-slate-300 px-1.5 py-1 text-right font-bold text-slate-900">Rp 0</td>
+                      </tr>
+                      <tr>
+                        <td class="border border-slate-300 px-1.5 py-1 font-semibold text-slate-700">Diskon</td>
+                        <td id="prev-discount" class="border border-slate-300 px-1.5 py-1 text-right font-semibold text-slate-800">Rp 0</td>
+                      </tr>
+                      <tr>
+                        <td class="border border-slate-300 px-1.5 py-1 font-semibold text-slate-700">Uang Muka (DP)</td>
+                        <td id="prev-dp" class="border border-slate-300 px-1.5 py-1 text-right font-semibold text-slate-800">Rp 0</td>
+                      </tr>
+                      <tr class="bg-brand-navy text-white">
+                        <td class="border border-brand-navy px-1.5 py-1.5 font-extrabold text-[8px]">TOTAL / SISA</td>
+                        <td id="prev-grandtotal" class="border border-brand-navy px-1.5 py-1.5 text-right font-black text-[8.6px]">Rp 0</td>
+                      </tr>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- AREA TANDA TANGAN & STEMPEL TINTA UNGU (TETAP 42MM) -->
+                <div class="grid grid-cols-2 gap-4 mt-1.5 pt-0.5 text-[7.8px] text-center relative">
+                  <div class="flex flex-col justify-between h-[52px]">
+                    <div class="font-semibold text-slate-700">Penerima / Pelanggan,</div>
+                    <div class="font-bold text-slate-800">( ............................................ )</div>
+                  </div>
+
+                  <div class="flex flex-col justify-between h-[52px] relative">
+                    <div>
+                      <div class="font-semibold text-slate-700">Hormat Kami,</div>
+                      <div class="font-extrabold text-brand-navy text-[8.2px]">WAWANCELLCOMP</div>
+                    </div>
+
+                    <!-- STEMPEL BULAT 42MM FIXED -->
+                    <div id="invoice-stamp-container" class="stamp-ink-effect absolute left-1/2 top-1/2 z-20">
+                      <svg viewBox="0 0 240 240" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                          <path id="stampTopArc" d="M 38,120 A 82,82 0 1,1 202,120" />
+                          <path id="stampBottomArc" d="M 30,122 A 90,90 0 0,0 210,122" />
+                          <filter id="rubberStampTexture" x="-10%" y="-10%" width="120%" height="120%">
+                            <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" seed="14" result="noise"/>
+                            <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G" result="displaced"/>
+                          </filter>
+                          <mask id="inkDistressMask">
+                            <rect width="240" height="240" fill="white"/>
+                            <g fill="black">
+                              <circle cx="48" cy="34" r="1.4"/><circle cx="53" cy="31" r="0.9"/><circle cx="176" cy="36" r="1.6"/>
+                              <circle cx="182" cy="40" r="1.1"/><circle cx="29" cy="96" r="1.5"/><circle cx="33" cy="144" r="1.3"/>
+                              <circle cx="208" cy="98" r="1.7"/><circle cx="204" cy="146" r="1.2"/><circle cx="78" cy="209" r="1.5"/>
+                              <circle cx="158" cy="207" r="1.4"/><circle cx="94" cy="39" r="1.1"/><circle cx="138" cy="36" r="1.3"/>
+                              <circle cx="62" cy="64" r="1.2"/><circle cx="174" cy="74" r="1.1"/><circle cx="88" cy="92" r="1.0"/>
+                              <circle cx="145" cy="118" r="1.3"/><circle cx="105" cy="134" r="1.1"/><circle cx="72" cy="176" r="1.2"/>
+                              <circle cx="164" cy="182" r="1.4"/><circle cx="118" cy="166" r="0.9"/><circle cx="42" cy="168" r="1.2"/>
+                              <ellipse cx="66" cy="24" rx="2.4" ry="0.9" transform="rotate(-25 66 24)"/>
+                              <ellipse cx="195" cy="62" rx="2.1" ry="0.8" transform="rotate(40 195 62)"/>
+                              <ellipse cx="24" cy="128" rx="0.9" ry="2.3"/>
+                              <ellipse cx="215" cy="124" rx="1.0" ry="2.5"/>
+                              <ellipse cx="112" cy="216" rx="2.6" ry="0.9"/>
+                              <ellipse cx="136" cy="196" rx="2.0" ry="0.8"/>
+                            </g>
+                          </mask>
+                        </defs>
+
+                        <g filter="url(#rubberStampTexture)" mask="url(#inkDistressMask)" fill="#3B2885" stroke="#3B2885">
+                          <circle cx="120" cy="120" r="110" fill="none" stroke-width="5.2"/>
+                          <circle cx="120" cy="120" r="102" fill="none" stroke-width="2.2"/>
+                          <circle cx="120" cy="120" r="68" fill="none" stroke-width="2.2"/>
+                          <text font-family="Inter, sans-serif" font-weight="900" font-size="21.5" letter-spacing="2.2" stroke="none">
+                            <textPath href="#stampTopArc" startOffset="50%" text-anchor="middle">WAWANCELLCOMP</textPath>
+                          </text>
+                          <polygon points="27,120 32,115 37,120 32,125" stroke="none"/>
+                          <polygon points="203,120 208,115 213,120 208,125" stroke="none"/>
+                          <text font-family="Inter, sans-serif" font-weight="800" font-size="11.6" letter-spacing="1.1" stroke="none">
+                            <textPath href="#stampBottomArc" startOffset="50%" text-anchor="middle">REPARASI • PERCETAKAN • STUDIO FOTO</textPath>
+                          </text>
+                          <g transform="translate(82, 62) scale(0.63)">
+                            <path d="M14 26 L60 10 L106 26 V64 C106 94 85 114 60 123 C35 114 14 94 14 64 Z" fill="none" stroke-width="7.5" stroke-linejoin="round"/>
+                            <path d="M30 22 H84 C90 22 94 26 94 32 V48 H36 V32 C36 26 32 22 27 22 C22 22 19 26 19 31 C19 36 23 39 28 39 H35" fill="none" stroke-width="6.5" stroke-linecap="round"/>
+                            <rect x="64" y="30" width="22" height="8" rx="3" stroke="none"/>
+                            <rect x="44" y="32.5" width="20" height="3" stroke="none"/>
+                            <path d="M24 52 L34 86 L46 62 L57 86 L67 52 H96 V66 C96 89 80 104 60 112 C40 104 24 89 24 66 Z" fill="none" stroke-width="6.5" stroke-linejoin="round"/>
+                            <circle cx="76" cy="79" r="17" fill="none" stroke-width="6"/>
+                            <circle cx="76" cy="79" r="6" stroke="none"/>
+                          </g>
+                          <rect x="61" y="148" width="118" height="20" rx="10" fill="none" stroke-width="2.4"/>
+                          <text x="120" y="161.5" font-family="Inter, sans-serif" font-weight="800" font-size="9.5" letter-spacing="0.6" text-anchor="middle" stroke="none">
+                            SEI KAMAH II • ASAHAN
+                          </text>
+                        </g>
+
+                        <g fill="#3B2885" opacity="0.78">
+                          <circle cx="24" cy="48" r="1.1"/><circle cx="21" cy="52" r="0.7"/><circle cx="216" cy="54" r="1.0"/>
+                          <circle cx="38" cy="198" r="1.2"/><circle cx="199" cy="192" r="0.9"/><circle cx="120" cy="7" r="0.8"/>
+                          <circle cx="18" cy="112" r="0.8"/><circle cx="222" cy="134" r="0.9"/>
+                        </g>
+                      </svg>
+                    </div>
+
+                    <!-- Nama Kasir / Penandatangan -->
+                    <div class="font-bold text-slate-900 relative z-10">
+                      ( <span id="prev-signer">............................................</span> )
+                    </div>
+                  </div>
+                </div>
+              </div>
+
             </div>
           </div>
 
         </div>
-        <!-- AKHIR LEMBAR FAKTUR A5 -->
+        <!-- AKHIR KANVAS KERTAS -->
 
       </div>
     </section>
@@ -721,8 +746,6 @@
        VIEW 2: RIWAYAT DATABASE LOKAL & IMPOR/EKSPOR JSON
   ========================================================== -->
   <main id="view-history" class="no-print hidden flex-1 max-w-[1280px] w-full mx-auto p-4 sm:p-6 space-y-5">
-    
-    <!-- Header & Kontrol Impor/Ekspor JSON -->
     <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
         <h2 class="text-lg font-extrabold text-brand-navy">Database Lokal & Manajemen File JSON</h2>
@@ -732,7 +755,6 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <!-- Input File Tersembunyi untuk Impor JSON -->
         <input type="file" id="json-import-input" accept=".json,application/json" class="hidden" onchange="handleImportJSONFile(event)" />
 
         <button onclick="document.getElementById('json-import-input').click()"
@@ -787,7 +809,6 @@
         </div>
       </div>
 
-      <!-- Tabel Daftar Faktur -->
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs">
           <thead>
@@ -801,23 +822,17 @@
               <th class="py-3 px-4 text-center">Aksi</th>
             </tr>
           </thead>
-          <tbody id="history-table-body" class="divide-y divide-slate-200">
-            <!-- Diisi otomatis oleh JS -->
-          </tbody>
+          <tbody id="history-table-body" class="divide-y divide-slate-200"></tbody>
         </table>
       </div>
     </div>
   </main>
 
-  <!-- =========================================================
-       MODAL KONFIRMASI IMPOR JSON (TANPA ALERT / CONFIRM BAWAAN)
-  ========================================================== -->
+  <!-- MODAL KONFIRMASI IMPOR JSON -->
   <div id="import-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-brand-navy text-brand-goldLight flex items-center justify-center font-black">
-          JSON
-        </div>
+        <div class="w-10 h-10 rounded-xl bg-brand-navy text-brand-goldLight flex items-center justify-center font-black">JSON</div>
         <div>
           <h3 class="font-extrabold text-brand-navy text-base">Konfirmasi Impor Data Faktur</h3>
           <p id="import-modal-desc" class="text-xs text-slate-500">Ditemukan X data faktur dalam file JSON.</p>
@@ -833,28 +848,36 @@
       </div>
 
       <div class="flex flex-col sm:flex-row justify-end gap-2 pt-1">
-        <button onclick="closeImportModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-100">
-          Batal
-        </button>
-        <button onclick="executeImportJSON('replace')" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">
-          Timpa Semua
-        </button>
-        <button onclick="executeImportJSON('merge')" class="px-4 py-2 rounded-xl bg-brand-navy hover:bg-brand-navyLight text-white text-xs font-bold">
-          Gabungkan Data
-        </button>
+        <button onclick="closeImportModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-100">Batal</button>
+        <button onclick="executeImportJSON('replace')" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">Timpa Semua</button>
+        <button onclick="executeImportJSON('merge')" class="px-4 py-2 rounded-xl bg-brand-navy hover:bg-brand-navyLight text-white text-xs font-bold">Gabungkan Data</button>
       </div>
     </div>
   </div>
 
   <!-- =========================================================
-       JAVASCRIPT LOGIC: NOMOR OTOMATIS, TERBILANG, CACHE & PDF/JSON
+       JAVASCRIPT LOGIC
   ========================================================== -->
   <script>
     const STORAGE_KEY = 'wawancellcomp_invoices_v1';
-    let currentZoom = 1;
+    let currentZoom = 0.65;
     let pendingImportedInvoices = [];
 
-    // State Faktur Aktif
+    // Dimensi Kertas Standar (mm)
+    const PAPER_SPECS = {
+      A4: { w: 210, h: 297, label: 'A4' },
+      F4: { w: 215, h: 330, label: 'F4' }
+    };
+
+    let activePrintConfig = {
+      paper: 'A4',
+      scaleMode: 'half',
+      widthMm: 297,
+      heightMm: 210,
+      orientation: 'landscape',
+      invScale: 1
+    };
+
     let currentItems = [
       { desc: '', qty: 1, unit: 'Pcs', price: 0 },
       { desc: '', qty: 1, unit: 'Pcs', price: 0 },
@@ -862,7 +885,81 @@
     ];
 
     /* -----------------------------------------------------------
-       1. HELPER FORMAT RUPIAH, TANGGAL & TERBILANG INDONESIA (BEBAS BUG 'NOL')
+       1. PENGATURAN KERTAS (A4/F4) & SKALA (FULL / 1/2 / 1/4)
+    ------------------------------------------------------------ */
+    function updatePaperLayout() {
+      const paperKey = document.getElementById('input-paper-size').value;
+      const scaleMode = document.getElementById('input-paper-scale').value;
+      const spec = PAPER_SPECS[paperKey] || PAPER_SPECS.A4;
+
+      let paperW, paperH, orientation, invScale, modeLabel, guideClass;
+
+      if (scaleMode === 'full') {
+        // Full Kertas (Portrait)
+        paperW = spec.w;
+        paperH = spec.h;
+        orientation = 'portrait';
+        invScale = Math.min(paperW / 148, paperH / 210);
+        modeLabel = 'Full Kertas';
+        guideClass = '';
+      } else if (scaleMode === 'half') {
+        // Setengah Kertas (Kertas diputar Landscape agar faktur pas 1/2 kiri)
+        paperW = spec.h;
+        paperH = spec.w;
+        orientation = 'landscape';
+        const halfW = paperW / 2;
+        invScale = Math.min(halfW / 148, paperH / 210);
+        modeLabel = '1/2 Kertas';
+        guideClass = 'cut-guide-half';
+      } else {
+        // Seperempat Kertas (Portrait, faktur pas di 1/4 kiri atas)
+        paperW = spec.w;
+        paperH = spec.h;
+        orientation = 'portrait';
+        const quarterW = paperW / 2;
+        const quarterH = paperH / 2;
+        invScale = Math.min(quarterW / 148, quarterH / 210);
+        modeLabel = '1/4 Kertas';
+        guideClass = 'cut-guide-quarter';
+      }
+
+      activePrintConfig = {
+        paper: paperKey,
+        scaleMode,
+        widthMm: paperW,
+        heightMm: paperH,
+        orientation,
+        invScale
+      };
+
+      // Terapkan CSS Variables (Stempel otomatis dikompensasi via calc(42mm / var(--inv-scale)))
+      document.documentElement.style.setProperty('--paper-w', `${paperW}mm`);
+      document.documentElement.style.setProperty('--paper-h', `${paperH}mm`);
+      document.documentElement.style.setProperty('--inv-scale', invScale.toFixed(4));
+
+      // Perbarui garis bantu potong pada pratinjau
+      const scaleBox = document.getElementById('invoice-scale-box');
+      scaleBox.className = `invoice-scale-box ${guideClass}`;
+
+      // Perbarui aturan @page untuk Cetak Browser
+      const printStyleEl = document.getElementById('dynamic-print-style');
+      printStyleEl.textContent = `
+        @media print {
+          @page {
+            size: ${paperW}mm ${paperH}mm;
+            margin: 0;
+          }
+        }
+      `;
+
+      // Perbarui label informasi
+      document.getElementById('header-paper-badge').textContent = `${spec.label} • ${modeLabel}`;
+      document.getElementById('preview-paper-info').textContent =
+        `Pratinjau ${spec.label} ${orientation === 'landscape' ? 'Landscape' : 'Portrait'} (${paperW}×${paperH}mm) • ${modeLabel} • Stempel 42mm`;
+    }
+
+    /* -----------------------------------------------------------
+       2. HELPER FORMAT RUPIAH, TANGGAL & TERBILANG
     ------------------------------------------------------------ */
     function formatRupiah(num) {
       const n = Math.round(Number(num) || 0);
@@ -888,41 +985,27 @@
       return `${d} ${bulan[m] || ''} ${y}`;
     }
 
-    // Helper rekursif: mengembalikan "" untuk angka 0 agar tidak muncul kata "Nol" di tengah kalimat
     function terbilangHelper(angka) {
       angka = Math.floor(Math.abs(Number(angka) || 0));
       if (angka === 0) return '';
-
       const huruf = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
 
-      if (angka < 12) {
-        return huruf[angka];
-      } else if (angka < 20) {
-        return terbilangHelper(angka - 10) + ' Belas';
-      } else if (angka < 100) {
-        return terbilangHelper(Math.floor(angka / 10)) + ' Puluh ' + terbilangHelper(angka % 10);
-      } else if (angka < 200) {
-        return 'Seratus ' + terbilangHelper(angka - 100);
-      } else if (angka < 1000) {
-        return terbilangHelper(Math.floor(angka / 100)) + ' Ratus ' + terbilangHelper(angka % 100);
-      } else if (angka < 2000) {
-        return 'Seribu ' + terbilangHelper(angka - 1000);
-      } else if (angka < 1000000) {
-        return terbilangHelper(Math.floor(angka / 1000)) + ' Ribu ' + terbilangHelper(angka % 1000);
-      } else if (angka < 1000000000) {
-        return terbilangHelper(Math.floor(angka / 1000000)) + ' Juta ' + terbilangHelper(angka % 1000000);
-      } else if (angka < 1000000000000) {
-        return terbilangHelper(Math.floor(angka / 1000000000)) + ' Miliar ' + terbilangHelper(angka % 1000000000);
-      }
+      if (angka < 12) return huruf[angka];
+      if (angka < 20) return terbilangHelper(angka - 10) + ' Belas';
+      if (angka < 100) return terbilangHelper(Math.floor(angka / 10)) + ' Puluh ' + terbilangHelper(angka % 10);
+      if (angka < 200) return 'Seratus ' + terbilangHelper(angka - 100);
+      if (angka < 1000) return terbilangHelper(Math.floor(angka / 100)) + ' Ratus ' + terbilangHelper(angka % 100);
+      if (angka < 2000) return 'Seribu ' + terbilangHelper(angka - 1000);
+      if (angka < 1000000) return terbilangHelper(Math.floor(angka / 1000)) + ' Ribu ' + terbilangHelper(angka % 1000);
+      if (angka < 1000000000) return terbilangHelper(Math.floor(angka / 1000000)) + ' Juta ' + terbilangHelper(angka % 1000000);
+      if (angka < 1000000000000) return terbilangHelper(Math.floor(angka / 1000000000)) + ' Miliar ' + terbilangHelper(angka % 1000000000);
       return '';
     }
 
-    // Fungsi utama Terbilang dengan akhiran "Rupiah" yang bersih
     function terbilang(n) {
       const nilai = Math.floor(Math.abs(Number(n) || 0));
       if (nilai === 0) return 'Nol Rupiah';
-      const hasil = terbilangHelper(nilai).replace(/\s+/g, ' ').trim();
-      return `${hasil} Rupiah`;
+      return `${terbilangHelper(nilai).replace(/\s+/g, ' ').trim()} Rupiah`;
     }
 
     function showToast(title, message, type = 'success') {
@@ -935,10 +1018,7 @@
       const el = document.createElement('div');
       el.id = id;
       el.className = `${colors} border-l-4 rounded-xl p-3.5 shadow-xl text-xs pointer-events-auto transition-all duration-300`;
-      el.innerHTML = `
-        <div class="font-extrabold">${title}</div>
-        <div class="text-slate-200 mt-0.5 leading-relaxed">${message}</div>
-      `;
+      el.innerHTML = `<div class="font-extrabold">${title}</div><div class="text-slate-200 mt-0.5 leading-relaxed">${message}</div>`;
       container.appendChild(el);
       setTimeout(() => {
         el.style.opacity = '0';
@@ -947,7 +1027,7 @@
     }
 
     /* -----------------------------------------------------------
-       2. DATABASE LOKAL & PENOMORAN OTOMATIS (INV/YYYY/MM/NNN)
+       3. DATABASE LOKAL & PENOMORAN OTOMATIS
     ------------------------------------------------------------ */
     function getStoredInvoices() {
       try {
@@ -956,7 +1036,6 @@
         const parsed = JSON.parse(raw);
         return Array.isArray(parsed) ? parsed : [];
       } catch (e) {
-        console.error('Gagal membaca cache lokal:', e);
         return [];
       }
     }
@@ -981,16 +1060,12 @@
 
       existing.forEach(inv => {
         if (inv.invoiceNo && inv.invoiceNo.startsWith(prefix)) {
-          const tail = inv.invoiceNo.slice(prefix.length);
-          const num = parseInt(tail, 10);
-          if (!isNaN(num) && num > maxSeq) {
-            maxSeq = num;
-          }
+          const num = parseInt(inv.invoiceNo.slice(prefix.length), 10);
+          if (!isNaN(num) && num > maxSeq) maxSeq = num;
         }
       });
 
-      const nextSeq = String(maxSeq + 1).padStart(3, '0');
-      return `${prefix}${nextSeq}`;
+      return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
     }
 
     function regenerateInvoiceNumber() {
@@ -1001,7 +1076,7 @@
     }
 
     /* -----------------------------------------------------------
-       3. MANAJEMEN ITEM BARANG / JASA & SINKRONISASI PREVIEW
+       4. MANAJEMEN ITEM & SINKRONISASI PREVIEW
     ------------------------------------------------------------ */
     function renderItemsEditor() {
       const container = document.getElementById('items-editor-list');
@@ -1013,7 +1088,7 @@
         row.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <span class="text-[10px] font-extrabold text-brand-navy bg-slate-100 px-1.5 py-0.5 rounded">#${idx + 1}</span>
-            <input type="text" placeholder="Uraian barang / jasa (misal: Cetak Spanduk 2x1m / Ganti LCD)"
+            <input type="text" placeholder="Uraian barang / jasa"
               value="${escapeHtml(item.desc)}"
               oninput="updateItemField(${idx}, 'desc', this.value)"
               class="flex-1 px-2 py-1 text-xs border border-slate-300 rounded focus:border-brand-gold outline-none" />
@@ -1047,11 +1122,8 @@
 
     function escapeHtml(str) {
       return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     function updateItemField(index, field, value) {
@@ -1088,7 +1160,7 @@
         invoiceNo: document.getElementById('input-inv-no').value.trim() || generateNextInvoiceNumber(),
         date: document.getElementById('input-inv-date').value,
         status: document.getElementById('input-status').value,
-        signer: document.getElementById('input-signer').value.trim() || 'Sulistiawan',
+        signer: document.getElementById('input-signer').value.trim(),
         services,
         customer: {
           name: document.getElementById('input-cust-name').value.trim(),
@@ -1114,31 +1186,24 @@
     function syncFormToPreview() {
       const data = getFormDataObject();
 
-      // Header & Transaksi
       document.getElementById('prev-inv-no').textContent = data.invoiceNo;
       document.getElementById('prev-inv-date').textContent = formatTanggalIndo(data.date);
-      document.getElementById('prev-signer').textContent = data.signer;
+      document.getElementById('prev-signer').textContent = data.signer || '............................................';
 
-      // Status
-      if (data.status === 'Lunas') {
-        document.getElementById('prev-status').innerHTML = '[✓] Lunas &nbsp;&nbsp; [ &nbsp; ] DP / Tempo';
-      } else {
-        document.getElementById('prev-status').innerHTML = '[ &nbsp; ] Lunas &nbsp;&nbsp; [✓] DP / Tempo';
-      }
+      document.getElementById('prev-status').innerHTML = data.status === 'Lunas'
+        ? '[✓] Lunas &nbsp;&nbsp; [ &nbsp; ] DP / Tempo'
+        : '[ &nbsp; ] Lunas &nbsp;&nbsp; [✓] DP / Tempo';
 
-      // Pelanggan
       document.getElementById('prev-cust-name').textContent = data.customer.name || '..................................................';
       document.getElementById('prev-cust-address').textContent = data.customer.address || '..................................................';
       document.getElementById('prev-cust-phone').textContent = data.customer.phone || '..................................................';
 
-      // Checklist Layanan
       const hasSrv = (name) => data.services.includes(name) ? '[✓]' : '[ &nbsp; ]';
       document.getElementById('prev-chk-reparasi').innerHTML = `${hasSrv('Reparasi')} Reparasi`;
       document.getElementById('prev-chk-percetakan').innerHTML = `${hasSrv('Percetakan')} Percetakan`;
       document.getElementById('prev-chk-studio').innerHTML = `${hasSrv('Foto Studio')} Foto Studio`;
       document.getElementById('prev-chk-photobooth').innerHTML = `${hasSrv('Photobooth')} Photobooth`;
 
-      // Tabel Rincian (selalu render minimal 8 baris agar tinggi kertas A5 seimbang)
       const tbody = document.getElementById('prev-items-tbody');
       tbody.innerHTML = '';
       const activeItems = data.items.filter(it => it.desc.trim() !== '' || it.price > 0);
@@ -1170,7 +1235,6 @@
         tbody.appendChild(tr);
       }
 
-      // Ringkasan Biaya & Terbilang
       document.getElementById('prev-subtotal').textContent = formatRupiah(data.subtotal);
       document.getElementById('prev-discount').textContent = formatRupiah(data.discount);
       document.getElementById('prev-dp').textContent = formatRupiah(data.dp);
@@ -1183,65 +1247,43 @@
 
     function toggleStampVisibility() {
       const checked = document.getElementById('toggle-stamp-preview').checked;
-      const stampEl = document.getElementById('invoice-stamp-container');
-      stampEl.style.display = checked ? 'block' : 'none';
+      document.getElementById('invoice-stamp-container').style.display = checked ? 'block' : 'none';
     }
 
     function adjustZoom(delta) {
-      currentZoom = Math.min(1.3, Math.max(0.65, +(currentZoom + delta).toFixed(2)));
+      currentZoom = Math.min(1.2, Math.max(0.35, +(currentZoom + delta).toFixed(2)));
       document.getElementById('preview-scaler').style.transform = `scale(${currentZoom})`;
       document.getElementById('zoom-label').textContent = `${Math.round(currentZoom * 100)}%`;
     }
 
     /* -----------------------------------------------------------
-       4. SIMPAN CACHE LOKAL, AUTO-DOWNLOAD JSON, EKSPOR PDF & PRINT
+       5. SIMPAN, JSON BACKUP, EKSPOR PDF & PRINT
     ------------------------------------------------------------ */
     function saveCurrentInvoiceToLocal(notify = false) {
       const data = getFormDataObject();
       const list = getStoredInvoices();
       const existingIdx = list.findIndex(item => item.invoiceNo === data.invoiceNo);
 
-      if (existingIdx >= 0) {
-        list[existingIdx] = data;
-      } else {
-        list.unshift(data);
-      }
+      if (existingIdx >= 0) list[existingIdx] = data;
+      else list.unshift(data);
 
       setStoredInvoices(list);
-      if (notify) {
-        showToast('Tersimpan ke Cache Lokal', `Faktur <b>${data.invoiceNo}</b> berhasil disimpan.`);
-      }
+      if (notify) showToast('Tersimpan ke Cache Lokal', `Faktur <b>${data.invoiceNo}</b> berhasil disimpan.`);
       return data;
     }
 
     function downloadAllInvoicesJSON(triggerReason = 'auto_backup') {
       const allInvoices = getStoredInvoices();
       const payload = {
-        app: 'WAWANCELLCOMP E-Faktur A5',
-        business: {
-          name: 'WAWANCELLCOMP',
-          services: ['Reparasi', 'Percetakan', 'Foto Studio', 'Photobooth'],
-          address: 'Jl. Protokol Dusun V Desa Sei Kamah II, Kec. Sei Dadap, Kab. Asahan',
-          phone: '0822 1188 2667',
-          website: 'https://wawancellcomp.my.id',
-          email: 'wawancellcomp@gmail.com',
-          npwp: '95.697.714.4-115.000',
-          accounts: [
-            { bank: 'SeaBank', number: '901696283644', holder: 'Sulistiawan' },
-            { bank: 'Bank BSI', number: '72919727508', holder: 'Sulistiawan' },
-            { bank: 'E-Wallet (DANA / ShopeePay)', number: '085261804096', holder: 'Sulistiawan' }
-          ]
-        },
+        app: 'WAWANCELLCOMP E-Faktur',
         exportedAt: new Date().toISOString(),
         trigger: triggerReason,
         totalInvoices: allInvoices.length,
         invoices: allInvoices
       };
 
-      const jsonStr = JSON.stringify(payload, null, 2);
-      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-
       const now = new Date();
       const stampDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const a = document.createElement('a');
@@ -1259,43 +1301,39 @@
       btn.disabled = true;
       btn.innerHTML = '<span>Memproses PDF...</span>';
 
-      // 1. Pastikan stempel muncul di PDF
       const stampEl = document.getElementById('invoice-stamp-container');
       const prevDisplay = stampEl.style.display;
       stampEl.style.display = 'block';
 
-      // 2. Reset zoom sementara agar ukuran 148mm x 210mm akurat 100%
       const scaler = document.getElementById('preview-scaler');
       const prevTransform = scaler.style.transform;
       scaler.style.transform = 'none';
 
-      // 3. Simpan ke cache lokal & unduh JSON otomatis
       const savedData = saveCurrentInvoiceToLocal(false);
       downloadAllInvoicesJSON('export_pdf');
 
-      const element = document.getElementById('invoice-a5-sheet');
-      const safeFilename = `Faktur_${savedData.invoiceNo.replace(/[^a-zA-Z0-9._-]/g, '-')}.pdf`;
+      const element = document.getElementById('paper-canvas');
+      const safeFilename = `Faktur_${savedData.invoiceNo.replace(/[^a-zA-Z0-9._-]/g, '-')}_${activePrintConfig.paper}_${activePrintConfig.scaleMode}.pdf`;
 
       const opt = {
         margin: 0,
         filename: safeFilename,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 3, useCORS: true, letterRendering: true },
-        jsPDF: { unit: 'mm', format: 'a5', orientation: 'portrait' }
+        html2canvas: { scale: 2.5, useCORS: true, letterRendering: true },
+        jsPDF: {
+          unit: 'mm',
+          format: [activePrintConfig.widthMm, activePrintConfig.heightMm],
+          orientation: activePrintConfig.orientation
+        }
       };
 
       try {
-        if (typeof html2pdf === 'undefined') {
-          throw new Error('Library html2pdf belum termuat.');
-        }
+        if (typeof html2pdf === 'undefined') throw new Error('Library html2pdf belum termuat.');
         await html2pdf().set(opt).from(element).save();
-        showToast(
-          'Ekspor PDF & Backup JSON Berhasil',
-          `File <b>${safeFilename}</b> (berstempel) & cadangan <b>.json</b> telah diunduh.`
-        );
+        showToast('Ekspor PDF Berhasil', `File <b>${safeFilename}</b> (${activePrintConfig.paper}) & cadangan JSON telah diunduh.`);
       } catch (err) {
         console.error(err);
-        showToast('Gagal Ekspor PDF', 'Terjadi kesalahan saat merender PDF. Silakan gunakan tombol Cetak A5.', 'error');
+        showToast('Gagal Ekspor PDF', 'Terjadi kesalahan saat merender PDF. Silakan gunakan tombol Cetak Faktur.', 'error');
       } finally {
         scaler.style.transform = prevTransform;
         stampEl.style.display = prevDisplay;
@@ -1305,18 +1343,10 @@
     }
 
     function handlePrintInvoice() {
-      // 1. Simpan ke database lokal
       const savedData = saveCurrentInvoiceToLocal(false);
-      // 2. Otomatis unduh file JSON
-      downloadAllInvoicesJSON('print_a5');
-      // 3. Panggil dialog cetak browser
-      showToast(
-        'Menyiapkan Cetak A5 & JSON',
-        `Faktur <b>${savedData.invoiceNo}</b> disimpan & file cadangan JSON diunduh.`
-      );
-      setTimeout(() => {
-        window.print();
-      }, 350);
+      downloadAllInvoicesJSON('print');
+      showToast('Menyiapkan Cetak', `Faktur <b>${savedData.invoiceNo}</b> (${activePrintConfig.paper}) siap dicetak.`);
+      setTimeout(() => window.print(), 350);
     }
 
     function createNewInvoice() {
@@ -1324,12 +1354,12 @@
       document.getElementById('input-inv-date').value = todayStr;
       document.getElementById('input-inv-no').value = generateNextInvoiceNumber(todayStr);
       document.getElementById('input-status').value = 'Lunas';
+      document.getElementById('input-signer').value = '';
       document.getElementById('input-cust-name').value = '';
       document.getElementById('input-cust-address').value = '';
       document.getElementById('input-cust-phone').value = '';
       document.getElementById('input-discount').value = '';
       document.getElementById('input-dp').value = '';
-
       document.querySelectorAll('.service-checkbox').forEach(cb => cb.checked = false);
 
       currentItems = [
@@ -1344,7 +1374,7 @@
     }
 
     /* -----------------------------------------------------------
-       5. TAB RIWAYAT, STATISTIK & IMPOR DATA JSON
+       6. TAB RIWAYAT & IMPOR JSON
     ------------------------------------------------------------ */
     function switchTab(tabName) {
       const viewEditor = document.getElementById('view-editor');
@@ -1367,8 +1397,7 @@
     }
 
     function updateHistoryBadge() {
-      const count = getStoredInvoices().length;
-      document.getElementById('history-count-badge').textContent = count;
+      document.getElementById('history-count-badge').textContent = getStoredInvoices().length;
     }
 
     function renderHistoryTable() {
@@ -1376,37 +1405,24 @@
       const query = (document.getElementById('history-search').value || '').toLowerCase();
       const filterStatus = document.getElementById('history-filter-status').value;
 
-      // Update Statistik Keseluruhan
       const totalRevenue = list.reduce((sum, inv) => sum + (Number(inv.grandTotal) || Number(inv.subtotal) || 0), 0);
-      const paidCount = list.filter(inv => inv.status === 'Lunas').length;
-      const unpaidCount = list.filter(inv => inv.status !== 'Lunas').length;
-
       document.getElementById('stat-total-count').textContent = list.length;
       document.getElementById('stat-total-revenue').textContent = formatRupiah(totalRevenue);
-      document.getElementById('stat-paid-count').textContent = paidCount;
-      document.getElementById('stat-unpaid-count').textContent = unpaidCount;
+      document.getElementById('stat-paid-count').textContent = list.filter(inv => inv.status === 'Lunas').length;
+      document.getElementById('stat-unpaid-count').textContent = list.filter(inv => inv.status !== 'Lunas').length;
 
-      // Filter list
       const filtered = list.filter(inv => {
         const matchStatus = filterStatus === 'ALL' || inv.status === filterStatus;
         const textPool = `${inv.invoiceNo} ${inv.customer?.name || ''} ${(inv.services || []).join(' ')}`.toLowerCase();
-        const matchQuery = !query || textPool.includes(query);
-        return matchStatus && matchQuery;
+        return matchStatus && (!query || textPool.includes(query));
       });
 
       document.getElementById('history-showing-label').textContent = `Menampilkan ${filtered.length} dari ${list.length} faktur`;
-
       const tbody = document.getElementById('history-table-body');
       tbody.innerHTML = '';
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="7" class="py-10 text-center text-slate-400">
-              Belum ada data faktur yang sesuai. Silakan buat faktur baru atau klik <b>Impor Data JSON</b>.
-            </td>
-          </tr>
-        `;
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">Belum ada data faktur yang sesuai.</td></tr>`;
         return;
       }
 
@@ -1417,8 +1433,6 @@
           ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Lunas</span>'
           : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">DP / Tempo</span>';
 
-        const servicesText = (inv.services && inv.services.length > 0) ? inv.services.join(', ') : '-';
-
         tr.innerHTML = `
           <td class="py-3 px-4 font-extrabold text-brand-navy">${escapeHtml(inv.invoiceNo)}</td>
           <td class="py-3 px-4 text-slate-600">${formatTanggalIndo(inv.date)}</td>
@@ -1426,19 +1440,15 @@
             <div class="font-bold text-slate-900">${escapeHtml(inv.customer?.name || 'Pelanggan Umum')}</div>
             <div class="text-[11px] text-slate-500">${escapeHtml(inv.customer?.phone || '')}</div>
           </td>
-          <td class="py-3 px-4 text-slate-700">${escapeHtml(servicesText)}</td>
+          <td class="py-3 px-4 text-slate-700">${escapeHtml((inv.services || []).join(', ') || '-')}</td>
           <td class="py-3 px-4 text-right font-extrabold text-slate-900">${formatRupiah(inv.grandTotal)}</td>
           <td class="py-3 px-4 text-center">${statusBadge}</td>
           <td class="py-3 px-4 text-center">
             <div class="inline-flex items-center gap-1.5">
               <button data-invoice-no="${escapeHtml(inv.invoiceNo)}" onclick="loadInvoiceToEditor(this.dataset.invoiceNo)"
-                class="px-2.5 py-1 rounded-lg bg-brand-navy hover:bg-brand-navyLight text-white text-[11px] font-bold">
-                Buka / Cetak
-              </button>
+                class="px-2.5 py-1 rounded-lg bg-brand-navy hover:bg-brand-navyLight text-white text-[11px] font-bold">Buka / Cetak</button>
               <button data-invoice-no="${escapeHtml(inv.invoiceNo)}" onclick="deleteInvoiceFromHistory(this.dataset.invoiceNo)"
-                class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold">
-                Hapus
-              </button>
+                class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold">Hapus</button>
             </div>
           </td>
         `;
@@ -1447,14 +1457,13 @@
     }
 
     function loadInvoiceToEditor(invoiceNo) {
-      const list = getStoredInvoices();
-      const inv = list.find(item => item.invoiceNo === invoiceNo);
+      const inv = getStoredInvoices().find(item => item.invoiceNo === invoiceNo);
       if (!inv) return;
 
       document.getElementById('input-inv-no').value = inv.invoiceNo;
       document.getElementById('input-inv-date').value = inv.date || '';
       document.getElementById('input-status').value = inv.status || 'Lunas';
-      document.getElementById('input-signer').value = inv.signer || 'Sulistiawan';
+      document.getElementById('input-signer').value = inv.signer || '';
       document.getElementById('input-cust-name').value = inv.customer?.name || '';
       document.getElementById('input-cust-address').value = inv.customer?.address || '';
       document.getElementById('input-cust-phone').value = inv.customer?.phone || '';
@@ -1477,41 +1486,25 @@
     }
 
     function deleteInvoiceFromHistory(invoiceNo) {
-      const list = getStoredInvoices().filter(item => item.invoiceNo !== invoiceNo);
-      setStoredInvoices(list);
+      setStoredInvoices(getStoredInvoices().filter(item => item.invoiceNo !== invoiceNo));
       renderHistoryTable();
       showToast('Faktur Dihapus', `Faktur <b>${invoiceNo}</b> dihapus dari database lokal.`);
     }
 
-    /* -----------------------------------------------------------
-       6. IMPOR FILE JSON
-    ------------------------------------------------------------ */
     function handleImportJSONFile(event) {
       const file = event.target.files[0];
       if (!file) return;
-
       const reader = new FileReader();
       reader.onload = function(e) {
         try {
           const parsed = JSON.parse(e.target.result);
-          let extracted = [];
-
-          if (Array.isArray(parsed)) {
-            extracted = parsed;
-          } else if (parsed && Array.isArray(parsed.invoices)) {
-            extracted = parsed.invoices;
-          } else if (parsed && parsed.invoiceNo) {
-            extracted = [parsed];
-          }
-
+          const extracted = Array.isArray(parsed) ? parsed : (parsed?.invoices || (parsed?.invoiceNo ? [parsed] : []));
           if (extracted.length === 0) {
-            showToast('File JSON Kosong', 'Tidak ditemukan data faktur yang valid di dalam file tersebut.', 'error');
+            showToast('File JSON Kosong', 'Tidak ditemukan data faktur yang valid.', 'error');
             return;
           }
-
           pendingImportedInvoices = extracted;
-          document.getElementById('import-modal-desc').textContent =
-            `Ditemukan ${extracted.length} faktur dalam file "${file.name}".`;
+          document.getElementById('import-modal-desc').textContent = `Ditemukan ${extracted.length} faktur dalam file "${file.name}".`;
           document.getElementById('import-modal').classList.remove('hidden');
         } catch (err) {
           showToast('Format JSON Tidak Valid', 'Pastikan file yang diunggah adalah file JSON cadangan faktur.', 'error');
@@ -1529,51 +1522,37 @@
 
     function executeImportJSON(mode) {
       if (pendingImportedInvoices.length === 0) return;
-
       let finalData = [];
       if (mode === 'replace') {
         finalData = [...pendingImportedInvoices];
       } else {
-        const current = getStoredInvoices();
         const map = new Map();
-        current.forEach(inv => map.set(inv.invoiceNo, inv));
-        pendingImportedInvoices.forEach(inv => {
-          if (inv.invoiceNo) map.set(inv.invoiceNo, inv);
-        });
+        getStoredInvoices().forEach(inv => map.set(inv.invoiceNo, inv));
+        pendingImportedInvoices.forEach(inv => { if (inv.invoiceNo) map.set(inv.invoiceNo, inv); });
         finalData = Array.from(map.values());
       }
-
       setStoredInvoices(finalData);
       renderHistoryTable();
-
-      // Perbarui nomor faktur otomatis berikutnya di editor agar tidak bentrok
-      const dateVal = document.getElementById('input-inv-date').value;
-      document.getElementById('input-inv-no').value = generateNextInvoiceNumber(dateVal);
+      document.getElementById('input-inv-no').value = generateNextInvoiceNumber(document.getElementById('input-inv-date').value);
       syncFormToPreview();
-
       const countImported = pendingImportedInvoices.length;
       closeImportModal();
-      showToast(
-        'Impor JSON Sukses',
-        `${countImported} faktur berhasil diimpor (${mode === 'replace' ? 'Timpa Semua' : 'Digabungkan'}). Total database: ${finalData.length} faktur.`
-      );
+      showToast('Impor JSON Sukses', `${countImported} faktur berhasil diimpor. Total database: ${finalData.length} faktur.`);
     }
 
     /* -----------------------------------------------------------
-       7. INISIALISASI SAAT HALAMAN DIBUKA
+       7. INISIALISASI
     ------------------------------------------------------------ */
     window.addEventListener('DOMContentLoaded', () => {
       const todayStr = new Date().toISOString().split('T')[0];
       document.getElementById('input-inv-date').value = todayStr;
       document.getElementById('input-inv-no').value = generateNextInvoiceNumber(todayStr);
 
-      // Penyesuaian skala otomatis jika layar kecil (mobile/tablet)
-      if (window.innerWidth < 640) {
-        currentZoom = 0.72;
-        document.getElementById('preview-scaler').style.transform = `scale(${currentZoom})`;
-        document.getElementById('zoom-label').textContent = '72%';
-      }
+      currentZoom = window.innerWidth < 640 ? 0.42 : 0.65;
+      document.getElementById('preview-scaler').style.transform = `scale(${currentZoom})`;
+      document.getElementById('zoom-label').textContent = `${Math.round(currentZoom * 100)}%`;
 
+      updatePaperLayout();
       updateHistoryBadge();
       renderItemsEditor();
       syncFormToPreview();
